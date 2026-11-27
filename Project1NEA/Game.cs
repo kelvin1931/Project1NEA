@@ -467,7 +467,7 @@ namespace Project1NEA
 
                 }
 
-        cameraFront = Vector3.Normalize(cameraFront);
+                cameraFront = Vector3.Normalize(cameraFront);
                 Vector2 mouse = MouseState.Position;
 
                 if (firstMove)
@@ -620,75 +620,15 @@ namespace Project1NEA
 
                 GL.BindVertexArray(_vao);
 
-
-
-                //stars
-                texture2.Use(TextureUnit.Texture0);
-                Matrix4 Stars = Matrix4.CreateScale(10000f);
-                shader.SetMatrix4("model", Stars);
-                GL.DrawElements(PrimitiveType.Triangles, _indices.Length, DrawElementsType.UnsignedInt, 0);
-
-
-                //the SUN
-                texture.Use(TextureUnit.Texture0);
-                Matrix4 sunModel = Matrix4.CreateScale(120f);
-                shader.SetMatrix4("model", sunModel);
-                GL.DrawElements(PrimitiveType.Triangles, _indices.Length, DrawElementsType.UnsignedInt, 0);
-                shader.SetInt("unlit", 0);
-
-                for (int planetIndex = 0; planetIndex < semiMajorAxes.Length; planetIndex++)
-                {
-                    if (planetIndex == 0)
-                    {
-                        texture3.Use(TextureUnit.Texture0);
-                    }
-                    if (planetIndex == 1)
-                    {
-                        texture4.Use(TextureUnit.Texture0);
-                    }
-                    if (planetIndex == 2)
-                    {
-                        texture5.Use(TextureUnit.Texture0);
-                    }
-                    if (planetIndex == 3)
-                    {
-                        texture6.Use(TextureUnit.Texture0);
-                    }
-                    if (planetIndex == 4)
-                    {
-                        texture7.Use(TextureUnit.Texture0);
-                    }
-                    if (planetIndex == 5)
-                    {
-                        texture8.Use(TextureUnit.Texture0);
-                    }
-                    if (planetIndex == 6)
-                    {
-                        texture9.Use(TextureUnit.Texture0);
-                    }
-                    if (planetIndex == 7)
-                    {
-                        texture10.Use(TextureUnit.Texture0);
-                    }
-
-
-                    float time = SimulationTime;
-                    float scale = planetScales[planetIndex] * earthScale;
-
-                    
-
-                    
-
-
-
-                    Vector3d orbitPosition = GetPlanetPosition(planetIndex, simulationTime);
-
-
                     //modl matrix
 
+                    //the
+                    shader.SetMatrix4("projection", Matrix4.CreatePerspectiveFieldOfView(fov, aspect, 1f, 2000f));
+                    shader.SetInt("unlit", 1);
+                    texture2.Use(TextureUnit.Texture0);
 
-                    
-
+                    //the stars
+                    shader.SetMatrix4("model", Matrix4.CreateScale(100f));
                     GL.DrawElements(PrimitiveType.Triangles, _indices.Length, DrawElementsType.UnsignedInt, 0);
 
                     int[] order = Enumerable.Range(0, 9) .OrderByDescending(i => (bodyPosition[i] - position).Length - bodyRadius[i]) .ToArray();
@@ -696,17 +636,15 @@ namespace Project1NEA
                     {
                         Vector3d relative = bodyPosition[planet] - position;
                         double distance = relative.Length;
-                        double radius = bodyRadius[planet];
 
-                        float near = (float)Math.Max(0.05, (distance - radius) * 0.5);
-                        float far = (float)((distance + radius) * 1.5 + 1.0);
+                        double radius = bodyRadius[planet];
+                    double drawingTheRadius = Math.Max(radius, distance * 0.5);
+
+                        double near = Math.Max(0.05, (distance - radius) * 0.5);
+                        double far = ((distance + drawingTheRadius) * 1.5 + 1.0);
 
                         GL.Clear(ClearBufferMask.DepthBufferBit);
-                        shader.SetMatrix4("projection", Matrix4.CreatePerspectiveFieldOfView(fov, aspect, near, far));
-                        shader.SetInt("unlit", 1);
-                        texture2.Use(TextureUnit.Texture0);
-                        shader.SetMatrix4("model", Matrix4.CreateScale(10000f));
-                        GL.DrawElements(PrimitiveType.Triangles, _indices.Length, DrawElementsType.UnsignedInt, 0);
+                        shader.SetMatrix4("projection", Matrix4.CreatePerspectiveFieldOfView(fov, aspect, (float)near, (float)far));
 
                         bodyTex[planet].Use(TextureUnit.Texture0);
 
@@ -716,7 +654,7 @@ namespace Project1NEA
 
                         if (planet == 0)
                         {
-                            
+                            shader.SetInt("unlit", 1);
                             model = scaleMatrix * translation;
                         }
                         else
@@ -730,15 +668,13 @@ namespace Project1NEA
                         GL.DrawElements(PrimitiveType.Triangles, _indices.Length, DrawElementsType.UnsignedInt, 0);
                     }
 
-                    Context.SwapBuffers();
-                }
-
                 Context.SwapBuffers();
 
             }
 
         }
             #endregion
+           
            
             #region FrameBuffer
             protected override void OnFramebufferResize(FramebufferResizeEventArgs e)
@@ -791,11 +727,11 @@ namespace Project1NEA
 
                 private Vector3d GetPlanetPosition(int planetIndex, double simulationTime)
                 {
-                    double semiMajorAxis = semiMajorAxes[planetIndex];
+                    double semiMajorAxis = semiMajorAxes[planetIndex] * AuInUnits * theRelativeDistanceScale;
                     double eccentricity = eccentricities[planetIndex];
 
                 //the inner planets move faster therefore the period scales the whole orbit.
-                    double orbitalPeriod = orbitalPeriods[planetIndex] * 15.0f;
+                    double orbitalPeriod = orbitalPeriods[planetIndex] * orbitSecondsPerYear;
 
                     double meanMotion = MathF.PI * 2.0f / orbitalPeriod;
                     double meanAnomaly= meanMotion * simulationTime;
@@ -805,16 +741,16 @@ namespace Project1NEA
                     {
                        eccentricAnomaly = eccentricAnomaly - (eccentricAnomaly - eccentricity * MathF.Sin((float)eccentricAnomaly) - meanAnomaly) / (1.0f - eccentricity * MathF.Cos((float)eccentricAnomaly));
                     }
-                    double x = semiMajorAxis * (MathF.Cos((float)eccentricAnomaly) - eccentricity);
-                    double z = semiMajorAxis * MathF.Sqrt((1.0f - (float)eccentricity *(float)eccentricity) * MathF.Sin((float)eccentricAnomaly));
+                    double x = semiMajorAxis * (Math.Cos(eccentricAnomaly) - eccentricity);
+                    double z = semiMajorAxis * Math.Sqrt(1.0f - eccentricity *eccentricity) * Math.Sin(eccentricAnomaly);
 
-                    float inclination = MathHelper.DegreesToRadians(inclinations[planetIndex]);
+            double inclination = MathHelper.DegreesToRadians(inclinations[planetIndex] * Math.PI / 180.0);
 
                         
 
 
                 //tilt orbit plane
-                return new Vector3((float)x, (float)z * MathF.Sin(inclination), (float)z * MathF.Cos(inclination));
+                return new Vector3d(x, z * Math.Sin(inclination), z * Math.Cos(inclination));
                 }
 
         private void initBodies()

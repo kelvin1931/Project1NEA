@@ -15,7 +15,7 @@ void main()
 {
     texCoord = aTexCoord;
     fragPos = vec3(model * vec4(aPosition, 1.0));
-    normal = normalize(transpose(mat3(model) * nromalize(aPosition);    
+    normal = normalize(mat3(model) * (aPosition));    
     gl_Position = projection * view * vec4(fragPos, 1.0);
 }
 
